@@ -220,6 +220,20 @@ function addTable(blocks: AnswerBlock[], lines: string[], at: number): number {
   return source?.taken ?? 0;
 }
 
+// A line that ends in a backslash and is followed by more words of the same block ends in a hard line break, as in
+// CommonMark: the line break is drawn, so the backslash is not. An even run of them is escaped backslashes. A
+// heading, the last line of a block and a line before one that opens a block keep it, as CommonMark draws it.
+function withoutHardBreak(line: string, next: string | undefined): string {
+  if (next === undefined || !next.trim() || opensBlock(next) || UNDERLINE.test(next) || HEADING.test(line)) {
+    return line;
+  }
+  let run = 0;
+  while (run < line.length && line[line.length - 1 - run] === '\\') {
+    run += 1;
+  }
+  return run % 2 === 1 ? line.slice(0, -1) : line;
+}
+
 interface Reading {
   lines: string[];
   streaming: boolean;
@@ -288,7 +302,7 @@ function readLine(state: LinesState, at: number): number {
     return 1;
   }
   if (taken === 0) {
-    addLine(state, line);
+    addLine(state, withoutHardBreak(line, lines[at + 1]));
   }
   state.afterBlank = false;
   return Math.max(taken, 1);
