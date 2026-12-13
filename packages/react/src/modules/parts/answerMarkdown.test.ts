@@ -92,6 +92,9 @@ test('a backslash that ends a line before more words is a line break and is not 
   assert.deepEqual(answerBlocks('12 Marina Road\\\nLagos'), [
     { kind: 'paragraph', runs: [{ kind: 'text', text: '12 Marina Road' }, lineBreak, { kind: 'text', text: 'Lagos' }] },
   ]);
+  assert.deepEqual(answerBlocks('12 Marina Road\\\n  \tLagos'), [
+    { kind: 'paragraph', runs: [{ kind: 'text', text: '12 Marina Road' }, lineBreak, { kind: 'text', text: 'Lagos' }] },
+  ]);
   assert.deepEqual(answerBlocks('- Road\\\nLagos'), [
     {
       kind: 'list', ordered: false, dir: 'ltr',
@@ -105,6 +108,7 @@ test('a backslash stays where CommonMark draws it: escaped, closing a block, in 
   const escaped = paragraph('Road\\\\\nLagos')[0] || [];
   assert.deepEqual(escaped.map((run) => run.kind === 'text' && run.text), ['Road', '\\', '\n', 'Lagos']);
   assert.deepEqual(paragraph('Road\\\n\nLagos')[0], [{ kind: 'text', text: 'Road\\' }]);
+  assert.deepEqual(paragraph('Road\\\n| a | b |\n| - | - |')[0], [{ kind: 'text', text: 'Road\\' }]);
   assert.deepEqual(paragraph('Road\\'), [[{ kind: 'text', text: 'Road\\' }]]);
   assert.deepEqual(answerBlocks('## Road\\\nLagos')[0], { kind: 'heading', runs: [{ kind: 'text', text: 'Road\\' }] });
   assert.deepEqual(answerBlocks('```\na\\\nb\n```'), [{ kind: 'code', language: '', text: 'a\\\nb' }]);
