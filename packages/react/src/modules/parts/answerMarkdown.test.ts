@@ -95,6 +95,24 @@ test('a backslash that ends a line before more words is a line break and is not 
   assert.deepEqual(answerBlocks('12 Marina Road\\\n  \tLagos'), [
     { kind: 'paragraph', runs: [{ kind: 'text', text: '12 Marina Road' }, lineBreak, { kind: 'text', text: 'Lagos' }] },
   ]);
+  // The backslash after bold words leaves no empty text, and a line under an item joins it without its indentation.
+  assert.deepEqual(answerBlocks('**Road**\\\nLagos'), [
+    {
+      kind: 'paragraph',
+      runs: [{ kind: 'strong', runs: [{ kind: 'text', text: 'Road' }] }, lineBreak, { kind: 'text', text: 'Lagos' }],
+    },
+  ]);
+  assert.deepEqual(answerBlocks('- Ship to:\\\n  14 Allen Avenue\\\nIkeja'), [
+    {
+      kind: 'list', ordered: false, dir: 'ltr',
+      items: [{
+        runs: [
+          { kind: 'text', text: 'Ship to:' }, lineBreak, { kind: 'text', text: '14 Allen Avenue' }, lineBreak,
+          { kind: 'text', text: 'Ikeja' },
+        ],
+      }],
+    },
+  ]);
   assert.deepEqual(answerBlocks('- Road\\\nLagos'), [
     {
       kind: 'list', ordered: false, dir: 'ltr',

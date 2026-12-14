@@ -16,7 +16,7 @@
 // it, and a last line that starts with a pipe waits for the delimiter row that would make it a table's header),
 // so the visitor never sees the marks themselves.
 
-import { inlineRuns } from './answerInline.ts';
+import { inlineRuns, joinLine } from './answerInline.ts';
 import type { InlineRun } from './answerInline.ts';
 import { addItemLine, addListItem, listItem } from './answerList.ts';
 import type { OpenItem } from './answerList.ts';
@@ -85,8 +85,9 @@ function withoutClosingHashes(text: string): string {
 // Adds a line to the blocks read so far: an underline turns the paragraph right above it into a heading,
 // a list item joins the list above it or a list inside one of its items (answerList.ts), a heading and a divider
 // stand alone, a line that belongs to a list item above it joins that item, and other lines join the paragraph
-// above them until a blank line ends it.
-function addLine(state: LinesState, line: string): void {
+// above them until a blank line ends it. `above` is the line right above, whose closing backslash is a hard line
+// break when this line joins its paragraph or item (joinLine in answerInline.ts).
+function addLine(state: LinesState, line: string, above: string): void {
   const { blocks, afterBlank } = state;
   const last = blocks.at(-1);
   const inParagraph = last?.kind === 'paragraph' && !afterBlank;
@@ -108,13 +109,13 @@ function addLine(state: LinesState, line: string): void {
     blocks.push({ kind: 'heading', runs: inlineRuns(withoutClosingHashes(heading[1])) });
     return;
   }
-  const open = addItemLine(blocks, state.open, line, afterBlank);
+  const open = addItemLine(blocks, state.open, { text: line, above, afterBlank });
   if (open) {
     state.open = open;
     return;
   }
   if (inParagraph) {
-    last.runs.push({ kind: 'text', text: '\n' }, ...inlineRuns(line));
+    joinLine(last.runs, above, line);
     return;
   }
   blocks.push({ kind: 'paragraph', runs: inlineRuns(line) });
@@ -220,31 +221,6 @@ function addTable(blocks: AnswerBlock[], lines: string[], at: number): number {
   return source?.taken ?? 0;
 }
 
-// A line that ends in a backslash and is followed by more words of the same block ends in a hard line break, as in
-// CommonMark: the line break is drawn, so the backslash is not, nor the spaces that start the next line (example
-// 637). An even run of them is escaped backslashes. A heading, the last line of a block and a line before one that
-// opens a block of its own, a table included, keep it, as CommonMark draws it. The run is counted first, so a line
-// without one costs no reading of the next.
-function endsInHardBreak(lines: string[], at: number): boolean {
-  const line = lines[at];
-  let run = 0;
-  while (run < line.length && line[line.length - 1 - run] === '\\') {
-    run += 1;
-  }
-  const next = lines[at + 1];
-  if (run % 2 === 0 || next === undefined || !next.trim() || HEADING.test(line)) {
-    return false;
-  }
-  return !opensBlock(next) && !UNDERLINE.test(next) && readTable(lines, at + 1, opensBlock) === null;
-}
-
-// The line as the paragraph or the list item it joins reads it: without the backslash of its own hard break, and
-// without the spaces a hard break above it leaves.
-function withoutHardBreaks(lines: string[], at: number): string {
-  const line = endsInHardBreak(lines, at) ? lines[at].slice(0, -1) : lines[at];
-  return at > 0 && endsInHardBreak(lines, at - 1) ? line.replace(/^[ \t]+/, '') : line;
-}
-
 interface Reading {
   lines: string[];
   streaming: boolean;
@@ -313,7 +289,7 @@ function readLine(state: LinesState, at: number): number {
     return 1;
   }
   if (taken === 0) {
-    addLine(state, withoutHardBreaks(lines, at));
+    addLine(state, line, lines[at - 1] ?? '');
   }
   state.afterBlank = false;
   return Math.max(taken, 1);

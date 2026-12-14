@@ -70,6 +70,7 @@ const MARK_STARTS = new Set(['\\', '*', '\x60', '!', '[', 'h', 'H', 'w', 'W', '<
 const WEB_OR_MAIL = /^(https?:\/\/|mailto:)/i;
 const SCHEME = /^https?:\/\//i;
 const LABEL_LENGTH = 40;
+const LINE_BREAK_RUN: InlineRun = { kind: 'text', text: '\n' };
 
 // Whether `href` stays on the page's own site, read as the conversation's guards read it.
 export function onSite(href: string): boolean {
@@ -256,4 +257,33 @@ function readRuns(text: string, inLink: boolean): InlineRun[] {
 // The runs of one line of the answer.
 export function inlineRuns(text: string): InlineRun[] {
   return readRuns(text, false);
+}
+
+// Whether `line` ends in a backslash that no backslash before it escapes.
+function endsInBackslash(line: string): boolean {
+  let run = 0;
+  while (line[line.length - 1 - run] === '\\') {
+    run += 1;
+  }
+  return run % 2 === 1;
+}
+
+/**
+ * Adds `line` after a line break to the runs of the paragraph or the list item that `above`, the line right above
+ * it, ends. A backslash that ends `above`, which no backslash before it escapes, is a hard line break in CommonMark:
+ * the break is drawn where it stands, so the backslash leaves the runs, and the spaces that start `line` are not
+ * drawn either. No mark of a line ends on that backslash, so it is the last character of the runs' last text. A
+ * bare address that takes it as its last character keeps it, as before.
+ */
+export function joinLine(runs: InlineRun[], above: string, line: string): void {
+  const last = runs.at(-1);
+  if (!endsInBackslash(above) || last?.kind !== 'text' || !last.text.endsWith('\\')) {
+    runs.push(LINE_BREAK_RUN, ...inlineRuns(line));
+    return;
+  }
+  runs.pop();
+  if (last.text.length > 1) {
+    runs.push({ kind: 'text', text: last.text.slice(0, -1) });
+  }
+  runs.push(LINE_BREAK_RUN, ...inlineRuns(line.replace(/^[ \t]+/, '')));
 }
