@@ -4,8 +4,9 @@
 // would load by itself: its description stays as text. A bare web address becomes a link labelled with its host
 // and path, and a link inside bold or italic text stays a link. A link's words show their bold, italic and code,
 // and a link or an address inside them stays text. An address in angle brackets is a link without its brackets,
-// and a `<br>` breaks the line. A backslash before punctuation shows the punctuation alone. The blocks these runs
-// make up are read in answerMarkdown.ts.
+// and a `<br>` breaks the line. A backslash before punctuation shows the punctuation alone, and one that ends a
+// line is a line break once the next line joins its paragraph or list item (joinLine). The blocks these runs make
+// up are read in answerMarkdown.ts.
 
 import { leadsToSitePage } from '@tensorpass/aiconnect';
 
